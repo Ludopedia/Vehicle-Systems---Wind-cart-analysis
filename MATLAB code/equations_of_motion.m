@@ -67,37 +67,50 @@ Fn_f  = max(Fn_f_raw,  1e-3);
 Fn_rr = max(Fn_rr_raw, 1e-3);
 Fn_rl = max(Fn_rl_raw, 1e-3);
 
-% 5. Wheel slip angles & Dugoff tyre forces (free-rolling: s = 0)
+% 5. Wheel slip angles
 u_safe   = sign(u + (u == 0)) * max(abs(u), 0.1);
-u_rr_eff = max(abs(u + 0.5 * tr * r), 0.1) * sign(u + 0.5 * tr * r + ((u + 0.5 * tr * r) == 0));
-u_rl_eff = max(abs(u - 0.5 * tr * r), 0.1) * sign(u - 0.5 * tr * r + ((u - 0.5 * tr * r) == 0));
+u_rr_eff = max(abs(u + 0.5*tr*r), 0.1) * sign(u + 0.5*tr*r + ((u + 0.5*tr*r) == 0));
+u_rl_eff = max(abs(u - 0.5*tr*r), 0.1) * sign(u - 0.5*tr*r + ((u - 0.5*tr*r) == 0));
 
-alpha_f  = atan2(v + r * a, u_safe) - delta_t;
-alpha_rr = atan2(v - r * b, u_rr_eff);
-alpha_rl = atan2(v - r * b, u_rl_eff);
+alpha_f  = atan2(v + r*a, u_safe)   - delta_t;
+alpha_rr = atan2(v - r*b, u_rr_eff);
+alpha_rl = atan2(v - r*b, u_rl_eff);
 
-F_f  = tyre_model_Dugoff(Fn_f,  alpha_f,  0, p.mu, p.Cx, p.Cy, 0);
-F_rr = tyre_model_Dugoff(Fn_rr, alpha_rr, 0, p.mu, p.Cx, p.Cy, 0);
-F_rl = tyre_model_Dugoff(Fn_rl, alpha_rl, 0, p.mu, p.Cx, p.Cy, 0);
+% 6. Longitudinal force: paper Eq. (12), load-proportional rolling resistance
+%    (identical for both tyre models so the comparison is not confounded)
+Fx_f  = -p.mu_r * Fn_f;
+Fx_rr = -p.mu_r * Fn_rr;
+Fx_rl = -p.mu_r * Fn_rl;
 
-Fx_f_body = F_f(1) * cos(delta_t) - F_f(2) * sin(delta_t);
-Fy_f_body = F_f(1) * sin(delta_t) + F_f(2) * cos(delta_t);
+% 7. Lateral force: linear OR Dugoff, s = 0 in both cases
+switch p.tyre_model
+    case 'linear'
+        Fy_f  = -p.Ca_f * alpha_f;
+        Fy_rr = -p.Ca_r * alpha_rr;
+        Fy_rl = -p.Ca_r * alpha_rl;
+    case 'dugoff'
+        Fy_f  = tyre_model_Dugoff(Fn_f,  alpha_f,  0, p.mu, p.Cx, p.Ca_f, 0); Fy_f  = Fy_f(2);
+        Fy_rr = tyre_model_Dugoff(Fn_rr, alpha_rr, 0, p.mu, p.Cx, p.Ca_r, 0); Fy_rr = Fy_rr(2);
+        Fy_rl = tyre_model_Dugoff(Fn_rl, alpha_rl, 0, p.mu, p.Cx, p.Ca_r, 0); Fy_rl = Fy_rl(2);
+    otherwise
+        error('Unknown tyre_model: %s', p.tyre_model);
+end
 
-Fx_rr_body = F_rr(1);
-Fy_rr_body = F_rr(2);
-Fx_rl_body = F_rl(1);
-Fy_rl_body = F_rl(2);
+% 8. Rotate front-wheel force into body frame; rears are already in body frame
+Fx_f_body = Fx_f*cos(delta_t) - Fy_f*sin(delta_t);
+Fy_f_body = Fx_f*sin(delta_t) + Fy_f*cos(delta_t);
 
-Fx_roll = -p.mu_r * p.M * g;
+Fx_rr_body = Fx_rr;  Fy_rr_body = Fy_rr;
+Fx_rl_body = Fx_rl;  Fy_rl_body = Fy_rl;
 
-% 6. Sum body forces & yaw moment
+% 9. Sum body forces & yaw moment
 Fx_tot = Fx_f_body + Fx_rr_body + Fx_rl_body + Fx_s + R ;%+ Fx_roll;
 Fy_tot = Fy_f_body + Fy_rr_body + Fy_rl_body + Fy_s;
 Mz_tot = -Fx_s * ys + Fy_s * xs ...
          + a * Fy_f_body - b * (Fy_rr_body + Fy_rl_body) ...
          - 0.5 * tr * (Fx_rr_body - Fx_rl_body);
 
-% 7. State derivatives: [x_dot; y_dot; psi_dot; u_dot; v_dot; r_dot]
+% 10. State derivatives: [x_dot; y_dot; psi_dot; u_dot; v_dot; r_dot]
 dX = zeros(6, 1);
 dX(1) = u * cos(psi) - v * sin(psi);
 dX(2) = u * sin(psi) + v * cos(psi);
@@ -106,7 +119,7 @@ dX(4) = Fx_tot / p.M + r * v;
 dX(5) = Fy_tot / p.M - r * u;
 dX(6) = Mz_tot / p.Izz;
 
-% 8. Optional diagnostics
+% 11. Optional diagnostics
 if nargout > 1
     data.Fn_raw      = [Fn_f_raw; Fn_rr_raw; Fn_rl_raw];
     data.rolled_over = any(data.Fn_raw <= 0);
