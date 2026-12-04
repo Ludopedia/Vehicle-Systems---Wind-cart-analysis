@@ -4,7 +4,7 @@
 
 ###### The general objective is to determine whether the linear tyre model is appropriated for the analysis of a wind cart.
 
-
+##### 
 
 #### Main objectives
 
@@ -17,4 +17,12 @@
 
 * same analysis on wet sand
 * simulation of behaviour with e.g. magic tyre formula (changing wind angle!)
+* turning behaviour
+
+
+
+##### Work division
+
+* Alexis: data saturatielimiet banden, experiment setup
+* Ludovic: mathematical model of wind cart (MATLAB)
 
