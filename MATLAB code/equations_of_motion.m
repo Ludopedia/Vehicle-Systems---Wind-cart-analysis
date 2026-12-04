@@ -36,7 +36,7 @@ alpha_aw = atan2(-v_aw_y, -v_aw_x) - beta;
 alpha_s  = atan2(sin((alpha_aw + beta) - delta_s), cos((alpha_aw + beta) - delta_s));
 
 %[CL, CD] = naca0012_aero(alpha_s);
-CL=0.5;CD=0.1;
+CL=0.4;CD=0.015;
 FL = 0.5 * p.rho_air * v_aw^2 * CL * p.A_v;
 FD = 0.5 * p.rho_air * v_aw^2 * CD * p.A_v;
 
@@ -91,7 +91,7 @@ Fy_rl_body = F_rl(2);
 Fx_roll = -p.mu_r * p.M * g;
 
 % 6. Sum body forces & yaw moment
-Fx_tot = Fx_f_body + Fx_rr_body + Fx_rl_body + Fx_s + R + Fx_roll;
+Fx_tot = Fx_f_body + Fx_rr_body + Fx_rl_body + Fx_s + R ;%+ Fx_roll;
 Fy_tot = Fy_f_body + Fy_rr_body + Fy_rl_body + Fy_s;
 Mz_tot = -Fx_s * ys + Fy_s * xs ...
          + a * Fy_f_body - b * (Fy_rr_body + Fy_rl_body) ...
