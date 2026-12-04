@@ -59,7 +59,7 @@ function [CL, CD] = NACA(alpha)
     end
 
     % Validate input range
-    if any(alpha < 1) || any(alpha > 90)
+    if any(alpha < pi/180) || any(alpha > pi/2)
         warning('Input alpha is outside the digitized curve range [1, 90] deg. Extrapolating linearly.');
     end
 
