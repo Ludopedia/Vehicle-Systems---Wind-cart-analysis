@@ -35,8 +35,8 @@ beta     = atan2(v, u);
 alpha_aw = atan2(-v_aw_y, -v_aw_x) - beta;
 alpha_s  = atan2(sin((alpha_aw + beta) - delta_s), cos((alpha_aw + beta) - delta_s));
 
-%[CL, CD] = naca0012_aero(alpha_s);
-CL=0.4;CD=0.015;
+[CL, CD] = NACA(alpha_s);
+%CL=0.4;CD=0.015;
 FL = 0.5 * p.rho_air * v_aw^2 * CL * p.A_v;
 FD = 0.5 * p.rho_air * v_aw^2 * CD * p.A_v;
 
