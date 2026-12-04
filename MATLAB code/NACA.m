@@ -1,4 +1,4 @@
-function [CL, CD] = getAeroCoeffs(alpha)
+function [CL, CD] = NACA(alpha)
 % GETAEROCOEFFS Returns Lift (CL) and Drag (CD) coefficients for a given
 % angle of attack (alpha in degrees, range [1, 90]) digitized from the reference plot.
 %
@@ -64,6 +64,7 @@ function [CL, CD] = getAeroCoeffs(alpha)
     end
 
     % Shape-preserving piecewise cubic interpolation (prevents overshoot at sharp stall)
-    CL = interp1(alpha_data, CL_data, alpha, 'pchip', 'extrap');
-    CD = interp1(alpha_data, CD_data, alpha, 'pchip', 'extrap');
+    alphadeg = alpha*180/3.14;
+    CL = interp1(alpha_data, CL_data, alphadeg, 'pchip', 'extrap');
+    CD = interp1(alpha_data, CD_data, alphadeg, 'pchip', 'extrap');
 end
