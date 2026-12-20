@@ -27,7 +27,7 @@ vehicle_param.C_DB  = 0.473;
 vehicle_param.C_W   = 0.0216;
 vehicle_param.A_v   = 2.0;
 vehicle_param.A_B   = 0.25;
-vehicle_param.rho_air = 1.;
+vehicle_param.rho_air = 1.225;
 
 % Tyres — radii (Table 1 diameters /2)
 vehicle_param.r_w_front = 0.125;   % D_A = 0.25 m   radius
