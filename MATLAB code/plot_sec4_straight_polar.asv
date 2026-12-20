@@ -1,0 +1,214 @@
+% plot_sec4_straight_polar.m — Section 4 Straight-Course Polar & Steer Trim (r = 0)
+% Exports: fig_straight_polar.png
+
+clear; clc; close all;
+
+%% ================= Speed & Quality Toggles =================
+DRAFT_MODE   = false;  % true: fast preview (~0.5 s, 150 DPI) | false: report quality (300 DPI)
+USE_PARALLEL = true;   % true: multithreaded parfor ('Threads' pool) | false: serial
+
+%% ================= Parameters =================
+p = set_vehicle_param();
+p.rho_air          = 1.225;
+p.Ca_f             = 3400;
+p.Ca_r             = 3400;
+p.CoE_height       = 1.70;
+p.wheel_speed_unit = 'rev_s';
+p.mu_r             = 0.0;
+
+p_lin  = p; p_lin.tyre_model  = 'linear';
+p_asph = p; p_asph.tyre_model = 'dugoff'; p_asph.mu = 0.75; % dry asphalt
+p_sand = p; p_sand.tyre_model = 'dugoff'; p_sand.mu = 0.30; % wet sand
+
+if DRAFT_MODE
+    phi_sweep = 20:10:170;
+    ds_step   = 2.0;
+    dpi_out   = 150;
+else
+    phi_sweep = 20:2.5:175;
+    ds_step   = 1.0;
+    dpi_out   = 300;
+end
+
+opts = optimoptions('fsolve', 'Display', 'off', ...
+    'Algorithm', 'trust-region-dogleg', ...
+    'FunctionTolerance', 1e-8, 'StepTolerance', 1e-8, ...
+    'MaxIterations', 35);
+
+nw = get_worker_count(USE_PARALLEL);
+N  = numel(phi_sweep);
+[V_lin, dt_lin, V_asph, dt_asph, V_sand, dt_sand] = deal(nan(1, N));
+
+tic;
+parfor (k = 1:N, nw)
+    [V_lin(k),  dt_lin(k)]  = solve_straight_angle(phi_sweep(k), 8.0, p_lin,  ds_step, ~DRAFT_MODE, opts);
+    [V_asph(k), dt_asph(k)] = solve_straight_angle(phi_sweep(k), 8.0, p_asph, ds_step, ~DRAFT_MODE, opts);
+    [V_sand(k), dt_sand(k)] = solve_straight_angle(phi_sweep(k), 8.0, p_sand, ds_step, ~DRAFT_MODE, opts);
+end
+fprintf('Section 4 polar computed in %.2f s (DRAFT_MODE=%d, workers=%d)\n', toc, DRAFT_MODE, nw);
+
+[VpL, iL] = max(V_lin); [VpA, iA] = max(V_asph); [VpS, iS] = max(V_sand);
+fprintf('  Linear (r=0)        : V_max = %.2f m/s at phi = %.1f° (delta_t = %+.2f°)\n', VpL, phi_sweep(iL), dt_lin(iL));
+fprintf('  Dugoff mu=0.75 (r=0): V_max = %.2f m/s at phi = %.1f° (delta_t = %+.2f°)\n', VpA, phi_sweep(iA), dt_asph(iA));
+fprintf('  Dugoff mu=0.30 (r=0): V_max = %.2f m/s at phi = %.1f° (delta_t = %+.2f°)\n', VpS, phi_sweep(iS), dt_sand(iS));
+
+%% ================= Plot & Export Fig. 3 of Report =================
+fig = figure('Color', 'w', 'Position', [70, 80, 1040, 460]);
+
+ax1 = subplot(1, 2, 1); pos1 = ax1.Position; delete(ax1);
+pax = polaraxes('Position', pos1); hold(pax, 'on');
+pax.ThetaZeroLocation = 'top';
+pax.ThetaDir          = 'clockwise';
+pax.ThetaLim          = [0 180];
+rlim(pax, [0 34]);
+polarplot(pax, phi_sweep*pi/180, V_lin,  'k-',  'LineWidth', 1.8, 'DisplayName', 'Linear (rollover-limited)');
+polarplot(pax, phi_sweep*pi/180, V_asph, 'b--', 'LineWidth', 1.6, 'DisplayName', 'Dugoff \mu = 0.75 (asphalt)');
+polarplot(pax, phi_sweep*pi/180, V_sand, 'r-.', 'LineWidth', 1.7, 'DisplayName', 'Dugoff \mu = 0.30 (wet sand)');
+legend(pax, 'Location', 'southoutside');
+title(pax, '(a) Constant-Course V_{max}(\phi) at v_{tw} = 8 m/s (r = 0)');
+
+subplot(1, 2, 2); hold on; grid on; box on;
+plot(phi_sweep, dt_lin,  'k-',  'LineWidth', 1.8, 'DisplayName', '\delta_t Linear');
+plot(phi_sweep, dt_asph, 'b--', 'LineWidth', 1.6, 'DisplayName', '\delta_t Dugoff (\mu = 0.75)');
+plot(phi_sweep, dt_sand, 'r-.', 'LineWidth', 1.7, 'DisplayName', '\delta_t Dugoff (\mu = 0.30)');
+yline(0, 'k:', 'HandleVisibility', 'off');
+xlim([20 175]);
+xlabel('Course true wind angle \phi [°]');
+ylabel('Required front steer angle \delta_t at V_{max} [°]');
+legend('Location', 'southeast');
+title('(b) Steering Trim Required to Hold Straight Course at V_{max}');
+
+export_png(fig, 'fig_straight_polar.png', dpi_out);
+
+
+%% ================= Local Functions =================
+
+function [V_best, dt_best] = solve_straight_angle(phi_deg, v_tw, p, ds_step, do_refine, opts)
+    ds_max  = min(22, max(6, phi_deg - 3));
+    ds_list = fliplr(0 : ds_step : ds_max);
+    Ng      = numel(ds_list);
+    phi     = phi_deg * pi/180;
+    env     = struct('v_tw', v_tw, 'phi', phi, 'delta_s', 0.0, 'delta_t', 0.0);
+
+    V_arr = nan(1, Ng); ok_arr = false(1, Ng); z_c = cell(1, Ng);
+    z_warm = [];
+
+    for i = 1:Ng
+        ds_rad      = ds_list(i) * pi/180;
+        env.delta_s = ds_rad;
+
+        u_est = (v_tw * sin(phi)) / tan(ds_rad + 3.5*pi/180) - v_tw * cos(phi);
+        if isempty(z_warm)
+            if u_est < 0.8, continue; end
+            z_try = [min(6*v_tw, max(2.0, u_est)); 0; 0];
+        else
+            z_try = z_warm;
+        end
+
+        [zi, infi, oki] = solve_seed_straight(p, env, z_try, opts);
+        if ~oki && ~isempty(z_warm) && u_est > 0.8
+            [zi, infi, oki] = solve_seed_straight(p, env, [min(6*v_tw, max(2.0, u_est)); 0; 0], opts);
+        end
+
+        if oki
+            if abs(infi.alpha_s) < 14*pi/180
+                z_warm = zi;
+            end
+            if ~infi.rolled_over
+                ok_arr(i) = true;
+                V_arr(i)  = hypot(zi(1), zi(2));
+                z_c{i}    = zi;
+            end
+        end
+    end
+
+    if ~any(ok_arr)
+        V_best = NaN; dt_best = NaN; return;
+    end
+
+    [V_best, ib] = max(V_arr);
+    z_best       = z_c{ib};
+
+    if do_refine
+        if ib < Ng && ~ok_arr(ib + 1)
+            % 9-step bisection onto exact rollover (mu=0.75) or grip limit (mu=0.30)
+            ds_ok = ds_list(ib); ds_fail = ds_list(ib + 1); z_ok = z_best;
+            for b = 1:9
+                ds_mid = 0.5 * (ds_ok + ds_fail);
+                env.delta_s = ds_mid * pi/180;
+                [zm, infm, okm] = solve_seed_straight(p, env, z_ok, opts);
+                if okm && ~infm.rolled_over && abs(zm(1) - z_ok(1)) < 2.5
+                    ds_ok = ds_mid; z_ok = zm;
+                else
+                    ds_fail = ds_mid;
+                end
+            end
+            z_best = z_ok; V_best = hypot(z_ok(1), z_ok(2));
+        else
+            % 6-step golden-section search for smooth interior peak (phi >= 165°)
+            a_gs = ds_list(min(Ng, ib + 1));
+            b_gs = ds_list(max(1,  ib - 1));
+            [V_gs, z_gs] = golden_refine_straight(p, env, a_gs, b_gs, z_best, opts);
+            if V_gs > V_best
+                V_best = V_gs; z_best = z_gs;
+            end
+        end
+    end
+
+    dt_best = z_best(3) * 180/pi;
+end
+
+function [V_b, z_b] = golden_refine_straight(p, env, a, b, z_seed, opts)
+    gr = (sqrt(5) - 1) / 2;
+    V_b = -inf; z_b = z_seed;
+    for it = 1:6
+        d1 = b - gr*(b - a); d2 = a + gr*(b - a);
+        env.delta_s = d1*pi/180; [z1, i1, ok1] = solve_seed_straight(p, env, z_seed, opts);
+        env.delta_s = d2*pi/180; [z2, i2, ok2] = solve_seed_straight(p, env, z_seed, opts);
+        V1 = -inf; if ok1 && ~i1.rolled_over, V1 = hypot(z1(1), z1(2)); end
+        V2 = -inf; if ok2 && ~i2.rolled_over, V2 = hypot(z2(1), z2(2)); end
+        if V1 > V2
+            b = d2; if V1 > V_b, V_b = V1; z_b = z1; z_seed = z1; end
+        else
+            a = d1; if V2 > V_b, V_b = V2; z_b = z2; z_seed = z2; end
+        end
+    end
+end
+
+function [z, info, ok] = solve_seed_straight(p, env, z0, opts)
+    ok = false; z = []; info = struct();
+    try
+        [z, ~, ex] = fsolve(@(z) windcart_steady_residual(z, p, env, 'trim_steer_straight'), z0, opts);
+        if ex <= 0 || z(1) < 0.5, return; end
+        [r_chk, info] = windcart_steady_residual(z, p, env, 'trim_steer_straight');
+        if norm(r_chk) >= 1e-5, return; end
+        V = hypot(z(1), z(2)); beta = atan2(z(2), z(1));
+        if V > 8*env.v_tw + 15 || abs(info.alpha_s) < 5e-4, return; end
+        if abs(beta) > 25*pi/180 || abs(z(3)) > 35*pi/180, return; end
+        ok = true;
+    catch
+        ok = false;
+    end
+end
+
+function nw = get_worker_count(use_parallel)
+    if ~use_parallel || ~license('test', 'Distrib_Computing_Toolbox')
+        nw = 0; return;
+    end
+    pool = gcp('nocreate');
+    if isempty(pool)
+        try, pool = parpool('Threads'); catch, pool = parpool(); end
+    end
+    nw = pool.NumWorkers;
+end
+
+function export_png(fig, fname, dpi)
+    drawnow;
+    if exist('exportgraphics', 'file') == 2
+        exportgraphics(fig, fname, 'Resolution', dpi, 'Padding','tight');
+    else
+        set(fig, 'PaperPositionMode', 'auto');
+        print(fig, fname, '-dpng', sprintf('-r%d', dpi));
+    end
+    fprintf('Exported %s (%d DPI)\n', fname, dpi);
+end
