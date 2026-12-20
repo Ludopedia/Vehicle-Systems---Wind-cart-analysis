@@ -177,18 +177,33 @@ function [V_best, dt_best, bt_best, ds_best, u_seed_out] = ...
     u_seed_out = u_seed_in;
     u_starts = unique([round(u_seed_in, 2), 10, 20, 30]);
 
+    % Pass 1: coarse sweep (0.5° step)
     for ds_deg = ds_grid
         env.delta_s = ds_deg * pi/180;
         [z_fast, info_fast] = solve_straight_multistart(p, env, u_starts, opts);
-
         if ~isempty(z_fast) && ~info_fast.rolled_over
             V = hypot(z_fast(1), z_fast(2));
             if isnan(V_best) || V > V_best
-                V_best     = V;
-                dt_best    = z_fast(3) * 180/pi;
-                bt_best    = atan2(z_fast(2), z_fast(1)) * 180/pi;
-                ds_best    = ds_deg;
-                u_seed_out = z_fast(1);
+                V_best = V; dt_best = z_fast(3)*180/pi;
+                bt_best = atan2(z_fast(2), z_fast(1))*180/pi;
+                ds_best = ds_deg; u_seed_out = z_fast(1);
+            end
+        end
+    end
+
+    % Pass 2: local refinement (0.02° step) right up to the rollover/grip boundary
+    if isfinite(ds_best)
+        ds_fine = max(0, ds_best - 0.5) : 0.02 : min(45, ds_best + 0.5);
+        for ds_deg = ds_fine
+            env.delta_s = ds_deg * pi/180;
+            [z_fast, info_fast] = solve_straight_multistart(p, env, u_seed_out, opts);
+            if ~isempty(z_fast) && ~info_fast.rolled_over
+                V = hypot(z_fast(1), z_fast(2));
+                if V > V_best
+                    V_best = V; dt_best = z_fast(3)*180/pi;
+                    bt_best = atan2(z_fast(2), z_fast(1))*180/pi;
+                    ds_best = ds_deg; u_seed_out = z_fast(1);
+                end
             end
         end
     end
