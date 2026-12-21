@@ -1,7 +1,7 @@
 % digitize_polar_screenshot.m — Click-to-digitize polar curves from a PDF screenshot
 clear; clc;
 
-img_file = 'fig8a_crop.png';
+img_file = 'Images/fig8a_crop.png';
 R_cal    = 50.0;   % Use 50.0 for Fig. 8(a) [50 m/s ring], or 12.0 for Fig. 8(b) [labeled 12 deg ring]
 
 img = imread(img_file);
