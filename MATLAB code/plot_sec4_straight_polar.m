@@ -67,7 +67,7 @@ polarplot(pax, phi_sweep*pi/180, V_asph, 'b--', 'LineWidth', 1.7, ...
 polarplot(pax, phi_sweep*pi/180, V_sand, 'r-.', 'LineWidth', 1.8, ...
     'DisplayName', 'Dugoff \mu = 0.30 (wet sand)');
 
-title(pax, 'Constant-Course V_{max}(\phi) at v_{tw} = 8 m/s (r = 0)');
+% title(pax, 'Constant-Course V_{max}(\phi) at v_{tw} = 8 m/s (r = 0)');
 
 % Place legend vertically centered to the right of the semicircle
 lg_p = legend(pax);
@@ -89,7 +89,7 @@ xlim(ax2, [20 175]);
 ylim(ax2, [-2.0 0.5]);
 xlabel(ax2, 'Course true wind angle \phi [°]');
 ylabel(ax2, 'Required front steer angle \delta_t [°]');
-title(ax2, 'Front Steering Trim Required to Hold Straight Course at V_{max} (v_{tw} = 8 m/s)');
+% title(ax2, 'Front Steering Trim Required to Hold Straight Course at V_{max} (v_{tw} = 8 m/s)');
 
 % Place legend in the open band (-0.15° to -0.65°) so full horizontal width is preserved
 legend(ax2, 'Position', [0.18, 0.54, 0.34, 0.20]);
@@ -305,11 +305,17 @@ end
 
 function export_png(fig, fname, dpi)
     drawnow;
-    if exist('exportgraphics', 'file') == 2
-        exportgraphics(fig, fname, 'Resolution', dpi, 'Padding', 'loose');
-    else
-        set(fig, 'PaperPositionMode', 'auto');
-        print(fig, fname, '-dpng', sprintf('-r%d', dpi));
+    out_dirs = {fullfile(pwd, 'Images')};
+
+    for k = 1:numel(out_dirs)
+        if ~isfolder(out_dirs{k}), mkdir(out_dirs{k}); end
+        fpath = fullfile(out_dirs{k}, fname);
+        if exist('exportgraphics', 'file') == 2
+            exportgraphics(fig, fpath, 'Resolution', dpi, 'Padding', 'loose');
+        else
+            set(fig, 'PaperPositionMode', 'auto');
+            print(fig, fpath, '-dpng', sprintf('-r%d', dpi));
+        end
+        fprintf('Exported %s (%d DPI)\n', fpath, dpi);
     end
-    fprintf('Exported %s (%d DPI)\n', fname, dpi);
 end

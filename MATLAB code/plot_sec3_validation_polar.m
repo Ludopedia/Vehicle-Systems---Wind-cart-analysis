@@ -289,11 +289,17 @@ end
 
 function export_png(fig, fname, dpi)
     drawnow;
-    if exist('exportgraphics', 'file') == 2
-        exportgraphics(fig, fname, 'Resolution', dpi, 'Padding', 'loose');
-    else
-        set(fig, 'PaperPositionMode', 'auto');
-        print(fig, fname, '-dpng', sprintf('-r%d', dpi));
+    out_dirs = {fullfile(pwd, 'Images')};
+
+    for k = 1:numel(out_dirs)
+        if ~isfolder(out_dirs{k}), mkdir(out_dirs{k}); end
+        fpath = fullfile(out_dirs{k}, fname);
+        if exist('exportgraphics', 'file') == 2
+            exportgraphics(fig, fpath, 'Resolution', dpi, 'Padding', 'loose');
+        else
+            set(fig, 'PaperPositionMode', 'auto');
+            print(fig, fpath, '-dpng', sprintf('-r%d', dpi));
+        end
+        fprintf('Exported %s (%d DPI)\n', fpath, dpi);
     end
-    fprintf('Exported %s (%d DPI)\n', fname, dpi);
 end

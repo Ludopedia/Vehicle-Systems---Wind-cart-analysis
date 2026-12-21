@@ -1,6 +1,10 @@
 % plot_sec5_handling_reversal.m — Section 5.1 Understeer-to-Oversteer Trim Reversal
 % Sweeps wind intensity at phi = 90°, delta_s = 12° in constant-course mode (r = 0).
-% Exports: Images/fig_sec5_handling_reversal.png (~0.5 s runtime)
+% Style-guide compliant: no internal titles, larger print fonts, tight padding.
+% Exports strictly to ./Images/:
+%   - fig_sec5_rev_steer.png
+%   - fig_sec5_rev_beta.png
+%   - fig_sec5_rev_slip.png
 
 clear; clc; close all;
 
@@ -40,55 +44,82 @@ res_asph = sweep_wind_handling(p_asph, env, vtw_grid, ~DRAFT_MODE, opts);
 res_sand = sweep_wind_handling(p_sand, env, vtw_grid, ~DRAFT_MODE, opts);
 fprintf('Section 5.1 handling sweep computed in %.2f s\n', toc);
 
-%% ================= Wide 3-Panel Plot & Export =================
-fig = figure('Color', 'w', 'Position', [70, 110, 1140, 390]);
+% Print rollover-limit values for direct verification against report text
+print_limit_summary('Linear',             res_lin);
+print_limit_summary('Dugoff (mu = 0.75)', res_asph);
+print_limit_summary('Dugoff (mu = 0.30)', res_sand);
 
-% (a) Front steer angle delta_t vs lateral load transfer ratio
-ax1 = axes(fig, 'Units', 'normalized', 'Position', [0.06, 0.16, 0.26, 0.73]);
+%% ================= Subfigure (a): Front Steer Angle delta_t =================
+fig1 = figure('Color', 'w', 'Position', [70, 120, 430, 370]);
+ax1  = axes(fig1, 'Units', 'normalized', 'Position', [0.16, 0.16, 0.80, 0.80], 'FontSize', 12);
 hold(ax1, 'on'); grid(ax1, 'on'); box(ax1, 'on');
+
 plot(ax1, res_lin.eta,  res_lin.dt_deg,  'k-',  'LineWidth', 1.8, 'DisplayName', 'Linear');
 plot(ax1, res_asph.eta, res_asph.dt_deg, 'b--', 'LineWidth', 1.8, 'DisplayName', 'Dugoff (\mu = 0.75)');
 plot(ax1, res_sand.eta, res_sand.dt_deg, 'r-.', 'LineWidth', 1.8, 'DisplayName', 'Dugoff (\mu = 0.30)');
 yline(ax1, 0, 'k:', 'HandleVisibility', 'off');
-xline(ax1, 1, 'k:', 'Rollover', 'LabelVerticalAlignment', 'bottom', 'HandleVisibility', 'off');
-xlim(ax1, [0, 1.05]); ylim(ax1, [-2.1, 0.35]);
+xline(ax1, 1, 'k:', 'Rollover', 'LabelVerticalAlignment', 'bottom', ...
+    'FontSize', 10.5, 'HandleVisibility', 'off');
+
+dt_min = min([res_lin.dt_deg, res_asph.dt_deg, res_sand.dt_deg], [], 'omitnan');
+xlim(ax1, [0, 1.06]);
+ylim(ax1, [min(-3.8, floor(dt_min*10)/10 - 0.15), 0.35]);
 xlabel(ax1, 'Load transfer \DeltaF_{z,r} / (F_{z,r}/2) [-]');
 ylabel(ax1, 'Required steer angle \delta_t [°]');
-title(ax1, '(a) Trim Angle Reversal');
-legend(ax1, 'Location', 'southwest', 'FontSize', 8.5);
+legend(ax1, 'Location', 'southwest', 'FontSize', 10);
 
-% (b) Leeway angle beta vs lateral load transfer ratio
-ax2 = axes(fig, 'Units', 'normalized', 'Position', [0.39, 0.16, 0.26, 0.73]);
+export_png(fig1, 'fig_sec5_rev_steer.png', dpi_out);
+
+%% ================= Subfigure (b): Vehicle Leeway Angle beta =================
+fig2 = figure('Color', 'w', 'Position', [520, 120, 430, 370]);
+ax2  = axes(fig2, 'Units', 'normalized', 'Position', [0.16, 0.16, 0.80, 0.80], 'FontSize', 12);
 hold(ax2, 'on'); grid(ax2, 'on'); box(ax2, 'on');
+
 plot(ax2, res_lin.eta,  res_lin.beta_deg,  'k-',  'LineWidth', 1.8, 'DisplayName', 'Linear');
 plot(ax2, res_asph.eta, res_asph.beta_deg, 'b--', 'LineWidth', 1.8, 'DisplayName', 'Dugoff (\mu = 0.75)');
 plot(ax2, res_sand.eta, res_sand.beta_deg, 'r-.', 'LineWidth', 1.8, 'DisplayName', 'Dugoff (\mu = 0.30)');
 xline(ax2, 1, 'k:', 'HandleVisibility', 'off');
-xlim(ax2, [0, 1.05]);
+
+beta_min = min([res_lin.beta_deg, res_asph.beta_deg, res_sand.beta_deg], [], 'omitnan');
+xlim(ax2, [0, 1.06]);
+ylim(ax2, [min(-5.8, floor(beta_min*10)/10 - 0.2), 0]);
 xlabel(ax2, 'Load transfer \DeltaF_{z,r} / (F_{z,r}/2) [-]');
 ylabel(ax2, 'Leeway angle \beta [°]');
-title(ax2, '(b) Vehicle Leeway \beta');
-legend(ax2, 'Location', 'southwest', 'FontSize', 8.5);
+legend(ax2, 'Location', 'southwest', 'FontSize', 10);
 
-% (c) Front vs Rear slip angle magnitudes
-ax3 = axes(fig, 'Units', 'normalized', 'Position', [0.72, 0.16, 0.25, 0.73]);
+export_png(fig2, 'fig_sec5_rev_beta.png', dpi_out);
+
+%% ================= Subfigure (c): Front vs. Rear Slip Magnitudes =================
+fig3 = figure('Color', 'w', 'Position', [970, 120, 700, 370]);
+ax3  = axes(fig3, 'Units', 'normalized', 'Position', [0.15, 0.16, 0.81, 0.80], 'FontSize', 12);
 hold(ax3, 'on'); grid(ax3, 'on'); box(ax3, 'on');
+
 plot(ax3, res_lin.eta,  abs(res_lin.af_deg),  'k-',  'LineWidth', 1.5, 'DisplayName', '|\alpha_f| Linear');
-plot(ax3, res_lin.eta,  abs(res_lin.ar_deg),  'k:',  'LineWidth', 1.6, 'DisplayName', '|\alpha_r| Linear');
+plot(ax3, res_lin.eta,  abs(res_lin.ar_deg),  'k:',  'LineWidth', 1.7, 'DisplayName', '|\alpha_r| Linear');
 plot(ax3, res_asph.eta, abs(res_asph.af_deg), 'b-',  'LineWidth', 1.5, 'DisplayName', '|\alpha_f| Dugoff (0.75)');
 plot(ax3, res_asph.eta, abs(res_asph.ar_deg), 'b--', 'LineWidth', 1.9, 'DisplayName', '|\alpha_r| Dugoff (0.75)');
-plot(ax3, res_sand.eta, abs(res_sand.ar_deg), 'r-.', 'LineWidth', 1.8, 'DisplayName', '|\alpha_r| Dugoff (0.30)');
+plot(ax3, res_sand.eta, abs(res_sand.af_deg), 'r-',  'LineWidth', 1.5, 'DisplayName', '|\alpha_f| Dugoff (0.30)');
+plot(ax3, res_sand.eta, abs(res_sand.ar_deg), 'r-.', 'LineWidth', 1.9, 'DisplayName', '|\alpha_r| Dugoff (0.30)');
 xline(ax3, 1, 'k:', 'HandleVisibility', 'off');
-xlim(ax3, [0, 1.05]);
-xlabel(ax3, 'Load transfer \DeltaF_{z,r} / (F_{z,r}/2) [-]');
-ylabel('Tyre slip magnitude [°]');
-title(ax3, '(c) Front vs. Rear Axle Slip');
-legend(ax3, 'Location', 'northwest', 'FontSize', 8.2);
 
-export_png(fig, 'fig_sec5_handling_reversal.png', dpi_out);
+ar_max = max([abs(res_lin.ar_deg), abs(res_asph.ar_deg), abs(res_sand.ar_deg)], [], 'omitnan');
+xlim(ax3, [0, 1.06]);
+ylim(ax3, [0, max(6.0, ar_max * 1.08)]);
+xlabel(ax3, 'Load transfer \DeltaF_{z,r} / (F_{z,r}/2) [-]');
+ylabel(ax3, 'Tyre slip magnitude [°]');
+legend(ax3, 'Location', 'northwest', 'FontSize', 9.2);
+
+export_png(fig3, 'fig_sec5_rev_slip.png', dpi_out);
 
 
 %% ================= Local Functions =================
+
+function print_limit_summary(lbl, res)
+    idx = find(isfinite(res.eta), 1, 'last');
+    if isempty(idx), return; end
+    fprintf('  %-20s at eta = %.3f: dt = %+6.2f°, beta = %+6.2f°, |af| = %.2f°, |ar| = %.2f°\n', ...
+        lbl, res.eta(idx), res.dt_deg(idx), res.beta_deg(idx), abs(res.af_deg(idx)), abs(res.ar_deg(idx)));
+end
 
 function out = sweep_wind_handling(p, env, vtw_grid, do_bisect, opts)
     M = numel(vtw_grid);
@@ -158,17 +189,14 @@ end
 
 function export_png(fig, fname, dpi)
     drawnow;
-    out_dirs = {fullfile(pwd, 'Images')};
-
-    for k = 1:numel(out_dirs)
-        if ~isfolder(out_dirs{k}), mkdir(out_dirs{k}); end
-        fpath = fullfile(out_dirs{k}, fname);
-        if exist('exportgraphics', 'file') == 2
-            exportgraphics(fig, fpath, 'Resolution', dpi, 'Padding', 'loose');
-        else
-            set(fig, 'PaperPositionMode', 'auto');
-            print(fig, fpath, '-dpng', sprintf('-r%d', dpi));
-        end
-        fprintf('Exported %s (%d DPI)\n', fpath, dpi);
+    out_dir = fullfile(pwd, 'Images');
+    if ~isfolder(out_dir), mkdir(out_dir); end
+    fpath = fullfile(out_dir, fname);
+    if exist('exportgraphics', 'file') == 2
+        exportgraphics(fig, fpath, 'Resolution', dpi, 'Padding', 'tight');
+    else
+        set(fig, 'PaperPositionMode', 'auto');
+        print(fig, fpath, '-dpng', sprintf('-r%d', dpi));
     end
+    fprintf('Exported %s (%d DPI)\n', fpath, dpi);
 end

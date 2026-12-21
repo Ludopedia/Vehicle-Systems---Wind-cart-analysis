@@ -60,7 +60,7 @@ fprintf('Section 5.3 transient ode45 runs completed in %.2f s (high-load v_tw = 
 %% ================= Subfigure (a): Yaw Rate r(t) =================
 col_low = [0.20, 0.60, 0.25];
 
-fig_r = figure('Color', 'w', 'Position', [80, 120, 560, 420]);
+fig_r = figure('Color', 'w', 'Position', [80, 120, 700, 420]);
 ax_r  = axes(fig_r, 'Units', 'normalized', 'Position', [0.15, 0.14, 0.80, 0.76]);
 hold(ax_r, 'on'); grid(ax_r, 'on'); box(ax_r, 'on');
 plot(ax_r, tL_lo, XL_lo(:,6), '-',  'Color', col_low,        'LineWidth', 1.6, 'DisplayName', 'Linear (v_{tw} = 2.0 m/s)');
@@ -83,13 +83,13 @@ ylim(ax_r, [r_min - 0.42*span_r, r_max + 0.14*span_r]);
 
 xlabel(ax_r, 'Time t [s]');
 ylabel(ax_r, 'Yaw rate r [rad/s]');
-title(ax_r, 'Open-Loop Yaw Rate Response (\delta_t = 0°)');
+% title(ax_r, 'Open-Loop Yaw Rate Response (\delta_t = 0°)');
 legend(ax_r, 'Location', 'southeast', 'FontSize', 8.2);
 
 export_png(fig_r, 'fig_sec5_transient_r.png', dpi_out);
 
 %% ================= Subfigure (b): Inertial Trajectory Y(X) =================
-fig_p = figure('Color', 'w', 'Position', [660, 120, 560, 420]);
+fig_p = figure('Color', 'w', 'Position', [660, 120, 700, 420]);
 ax_p  = axes(fig_p, 'Units', 'normalized', 'Position', [0.14, 0.14, 0.81, 0.76]);
 hold(ax_p, 'on'); grid(ax_p, 'on'); box(ax_p, 'on');
 plot(ax_p, XL_lo(:,1), XL_lo(:,2), '-',  'Color', col_low,        'LineWidth', 1.6, 'DisplayName', 'Linear (v_{tw} = 2.0 m/s)');
@@ -106,7 +106,7 @@ if ~isfinite(y_min) || ~isfinite(y_max) || y_max <= y_min
     y_min = -6; y_max = 6;
 end
 span_y = max(y_max - y_min, 0.5);
-ylim(ax_p, [y_min - 0.18*span_y, y_max + 0.12*span_y]);
+ylim(ax_p, [y_min - 0.06*span_y, y_max + 0.06*span_y]);
 
 % Place true wind arrow (+Y) in the open upper-left quadrant, clear of 'southwest' legend
 yl = ylim(ax_p); xl = xlim(ax_p);
@@ -119,7 +119,7 @@ text(ax_p, xa + 0.03*(xl(2)-xl(1)), ya + 0.5*dy, 'v_{tw}', 'FontWeight', 'bold',
 
 xlabel(ax_p, 'Inertial longitudinal position X [m]');
 ylabel(ax_p, 'Inertial lateral deviation Y [m]');
-title(ax_p, 'Inertial Trajectory Y(X) (\delta_t = 0°)');
+% title(ax_p, 'Inertial Trajectory Y(X) (\delta_t = 0°)');
 legend(ax_p, 'Location', 'southwest', 'FontSize', 8.2);
 
 export_png(fig_p, 'fig_sec5_transient_path.png', dpi_out);
